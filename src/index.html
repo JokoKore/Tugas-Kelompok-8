@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoring Smart Waste Bin Kampus</title>
+  <script src="https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; justify-content: center; align-items: center;
+      background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; padding: 20px;
+    }
+    .container {
+      width: 100%; max-width: 520px; background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+    .header { text-align: center; margin-bottom: 24px; }
+    .badge {
+      display: inline-block; font-size: 12px; padding: 4px 12px; border-radius: 99px;
+      background: rgba(255,255,255,0.1); color: #94a3b8; margin-bottom: 10px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .bin-card {
+      background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 18px; text-align: center;
+    }
+    .bin-title { font-size: 14px; color: #94a3b8; margin-bottom: 8px; font-weight: 600; }
+    .bin-status {
+      font-size: 20px; font-weight: 700; padding: 8px; border-radius: 10px;
+      margin-bottom: 14px; background: rgba(16, 185, 129, 0.15); color: #34d399;
+    }
+    .bin-status.full { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .bar-bg { background: rgba(255,255,255,0.1); height: 10px; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+    .bar-fill { height: 100%; width: 0%; background: #10b981; transition: width 0.4s ease; }
+    .footer-info {
+      text-align: center; font-size: 14px; color: #cbd5e1; padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div id="conn" class="badge">Menghubungkan ke Broker MQTT...</div>
+      <h2>Smart Waste Bin Kampus</h2>
+    </div>
+
+    <div class="grid">
+      <div class="bin-card">
+        <div class="bin-title">SISI ORGANIK</div>
+        <div id="orgStatus" class="bin-status">KOSONG</div>
+        <div class="bar-bg"><div id="orgBar" class="bar-fill"></div></div>
+        <div style="font-size:13px; color:#94a3b8;">Kapasitas: <strong id="orgPersen" style="color:#fff;">0%</strong></div>
+      </div>
+
+      <div class="bin-card">
+        <div class="bin-title">SISI ANORGANIK</div>
+        <div id="anorgStatus" class="bin-status">KOSONG</div>
+        <div class="bar-bg"><div id="anorgBar" class="bar-fill"></div></div>
+        <div style="font-size:13px; color:#94a3b8;">Kapasitas: <strong id="anorgPersen" style="color:#fff;">0%</strong></div>
+      </div>
+    </div>
+
+    <div class="footer-info">
+      Sampah Terakhir Dipilah: <strong id="lastItem" style="color:#38bdf8;">Belum ada</strong>
+    </div>
+  </div>
+
+  <script>
+    const TOPIC = "kampus/smartbin/josua";
+    const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
+    const connBadge = document.getElementById("conn");
+
+    if (typeof mqtt === "undefined") {
+      connBadge.textContent = "Gagal memuat library MQTT (cek internet)";
+      connBadge.style.color = "#f87171";
+    } else {
+      const client = mqtt.connect(BROKER_URL, {
+        clientId: "Web-SmartBin-" + Math.random().toString(16).slice(2, 8),
+        connectTimeout: 8000
+      });
+
+      client.on("connect", () => {
+        connBadge.textContent = "● Terhubung (Live MQTT)";
+        connBadge.style.color = "#34d399";
+        client.subscribe(TOPIC);
+      });
+
+      client.on("error", (err) => {
+        connBadge.textContent = "Koneksi MQTT Ditolak/Timeout";
+        connBadge.style.color = "#f87171";
+        console.error("MQTT Error:", err);
+      });
+
+      client.on("offline", () => {
+        connBadge.textContent = "Terputus, mencoba hubungkan ulang...";
+        connBadge.style.color = "#fbbf24";
+      });
+
+      function updateCard(statusId, barId, persenId, statusText, persenVal) {
+        const elStatus = document.getElementById(statusId);
+        const elBar = document.getElementById(barId);
+        elStatus.textContent = statusText;
+        document.getElementById(persenId).textContent = persenVal + "%";
+        elBar.style.width = persenVal + "%";
+
+        if (statusText === "PENUH") {
+          elStatus.classList.add("full");
+          elBar.style.background = "#ef4444";
+        } else {
+          elStatus.classList.remove("full");
+          elBar.style.background = "#10b981";
+        }
+      }
+
+      client.on("message", (topic, msg) => {
+        const data = JSON.parse(msg.toString());
+        updateCard("orgStatus", "orgBar", "orgPersen", data.organik_status, data.organik_persen);
+        updateCard("anorgStatus", "anorgBar", "anorgPersen", data.anorganik_status, data.anorganik_persen);
+
+        if (data.terakhir && data.terakhir !== "-") {
+          document.getElementById("lastItem").textContent = data.terakhir;
+        }
+      });
+    }
+  </script>
+</body>
+</html>
