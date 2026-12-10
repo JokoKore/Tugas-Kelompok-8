@@ -1,127 +1,790 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitoring Smart Waste Bin Kampus</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Smart Waste Bin - Telkom University</title>
   <script src="https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
     body {
-      min-height: 100vh; display: flex; justify-content: center; align-items: center;
-      background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; padding: 20px;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f8fafc;
+      padding: 24px 16px;
+      display: flex;
+      justify-content: center;
     }
+
     .container {
-      width: 100%; max-width: 520px; background: rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 20px; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      width: 100%;
+      max-width: 980px;
     }
-    .header { text-align: center; margin-bottom: 24px; }
-    .badge {
-      display: inline-block; font-size: 12px; padding: 4px 12px; border-radius: 99px;
-      background: rgba(255,255,255,0.1); color: #94a3b8; margin-bottom: 10px;
+
+    header {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
     }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-    .bin-card {
-      background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px; padding: 18px; text-align: center;
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
     }
-    .bin-title { font-size: 14px; color: #94a3b8; margin-bottom: 8px; font-weight: 600; }
-    .bin-status {
-      font-size: 20px; font-weight: 700; padding: 8px; border-radius: 10px;
-      margin-bottom: 14px; background: rgba(16, 185, 129, 0.15); color: #34d399;
+
+    header p {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-top: 4px;
     }
-    .bin-status.full { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-    .bar-bg { background: rgba(255,255,255,0.1); height: 10px; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
-    .bar-fill { height: 100%; width: 0%; background: #10b981; transition: width 0.4s ease; }
-    .footer-info {
-      text-align: center; font-size: 14px; color: #cbd5e1; padding-top: 16px;
-      border-top: 1px solid rgba(255,255,255,0.1);
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .conn-badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .conn-badge.online {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8;
+    }
+
+    /* Panel Pengaturan MQTT (Tersembunyi secara default) */
+    .config-panel {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .config-panel.open {
+      display: block;
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 0.85rem;
+    }
+
+    /* Layout Utama: List di Kiri, Detail di Kanan */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .panel-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 4px;
+    }
+
+    .panel-sub {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+
+    /* Daftar Tempat Sampah */
+    .bin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bin-item {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 13px 15px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .bin-item:hover {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .bin-item.active {
+      background: rgba(37, 99, 235, 0.2);
+      border-color: #38bdf8;
+    }
+
+    .bin-item-name {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .live-tag {
+      font-size: 0.65rem;
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .bin-item-area {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      margin-top: 3px;
+    }
+
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill-normal  { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .pill-warning { background: rgba(234, 179, 8, 0.2); color: #facc15; }
+    .pill-full    { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+
+    /* Panel Detail Tempat Sampah */
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 18px;
+    }
+
+    .detail-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .detail-loc {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-top: 5px;
+    }
+
+    .detail-coord {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-top: 3px;
+    }
+
+    .alert-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .capacity-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 520px) {
+      .capacity-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cap-card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .cap-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .cap-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    .cap-main {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .cap-sub {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+    }
+
+    .bar-bg {
+      background: rgba(255, 255, 255, 0.1);
+      height: 10px;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #10b981;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+
+    .detail-footer {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.82rem;
+    }
+
+    .meta-box {
+      background: rgba(15, 23, 42, 0.45);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    .meta-label {
+      color: #94a3b8;
+      font-size: 0.74rem;
+      margin-bottom: 3px;
+    }
+
+    .meta-val {
+      font-weight: 700;
+      color: #f8fafc;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <div id="conn" class="badge">Menghubungkan ke Broker MQTT...</div>
-      <h2>Smart Waste Bin Kampus</h2>
+    <header>
+      <div>
+        <h1>Smart Waste Bin — Telkom University</h1>
+        <p>Pilih titik tempat sampah pada daftar untuk melihat lokasi dan sisa kapasitas</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" onclick="toggleConfig()">Pengaturan MQTT</button>
+        <div id="connBadge" class="conn-badge">Menghubungkan...</div>
+      </div>
+    </header>
+
+    <!-- Panel Pengaturan Kredensial MQTT -->
+    <div id="configPanel" class="config-panel">
+      <strong style="font-size:0.9rem;">Konfigurasi MQTT Broker (EMQX Cloud)</strong>
+      <div class="config-grid">
+        <div class="field">
+          <label>MQTT Host (tanpa wss://)</label>
+          <input type="text" id="cfgHost" />
+        </div>
+        <div class="field">
+          <label>Port WSS</label>
+          <input type="number" id="cfgPort" value="8084" />
+        </div>
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="cfgUser" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="cfgPass" />
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="simpanDanHubungkan()">Simpan & Hubungkan Ulang</button>
     </div>
 
-    <div class="grid">
-      <div class="bin-card">
-        <div class="bin-title">SISI ORGANIK</div>
-        <div id="orgStatus" class="bin-status">KOSONG</div>
-        <div class="bar-bg"><div id="orgBar" class="bar-fill"></div></div>
-        <div style="font-size:13px; color:#94a3b8;">Kapasitas: <strong id="orgPersen" style="color:#fff;">0%</strong></div>
+    <div class="main-layout">
+      <!-- Kolom Kiri: Daftar Tempat Sampah -->
+      <div class="panel">
+        <div class="panel-title">Daftar Tempat Sampah</div>
+        <div class="panel-sub">Klik salah satu unit untuk melihat detail</div>
+        <div id="binList" class="bin-list"></div>
       </div>
 
-      <div class="bin-card">
-        <div class="bin-title">SISI ANORGANIK</div>
-        <div id="anorgStatus" class="bin-status">KOSONG</div>
-        <div class="bar-bg"><div id="anorgBar" class="bar-fill"></div></div>
-        <div style="font-size:13px; color:#94a3b8;">Kapasitas: <strong id="anorgPersen" style="color:#fff;">0%</strong></div>
-      </div>
-    </div>
+      <!-- Kolom Kanan: Detail Tempat Sampah Terpilih -->
+      <div class="panel">
+        <div class="detail-header">
+          <div>
+            <div class="detail-title" id="detName">BIN-01 (Unit IoT Utama)</div>
+            <div class="detail-loc" id="detArea">Area Kampus Telkom University</div>
+            <div class="detail-coord" id="detCoord">Koordinat: -6.9733, 107.6325</div>
+          </div>
+          <a id="detMapsLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer">
+            Buka di Google Maps ↗
+          </a>
+        </div>
 
-    <div class="footer-info">
-      Sampah Terakhir Dipilah: <strong id="lastItem" style="color:#38bdf8;">Belum ada</strong>
+        <div id="alertBanner" class="alert-banner"></div>
+
+        <div class="capacity-grid">
+          <!-- Kompartemen Organik -->
+          <div class="cap-card">
+            <div class="cap-top">
+              <span class="cap-label">SISI ORGANIK</span>
+              <span id="pillOrg" class="pill pill-normal">KOSONG</span>
+            </div>
+            <div class="cap-main" id="sisaOrg">100%</div>
+            <div class="cap-sub">Sisa Kapasitas (Terisi: <strong id="isiOrg">0%</strong>)</div>
+            <div class="bar-bg"><div id="barOrg" class="bar-fill"></div></div>
+          </div>
+
+          <!-- Kompartemen Anorganik -->
+          <div class="cap-card">
+            <div class="cap-top">
+              <span class="cap-label">SISI ANORGANIK</span>
+              <span id="pillAnorg" class="pill pill-normal">KOSONG</span>
+            </div>
+            <div class="cap-main" id="sisaAnorg">100%</div>
+            <div class="cap-sub">Sisa Kapasitas (Terisi: <strong id="isiAnorg">0%</strong>)</div>
+            <div class="bar-bg"><div id="barAnorg" class="bar-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="detail-footer">
+          <div class="meta-box">
+            <div class="meta-label">Pemilahan Terakhir</div>
+            <div class="meta-val" id="detLastSort" style="color:#38bdf8;">Belum ada</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-label">Indikator Buzzer</div>
+            <div class="meta-val" id="detBuzzer">OFF (Standby)</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-label">Pembaruan Data</div>
+            <div class="meta-val" id="detUpdated">-</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
   <script>
-    const TOPIC = "kampus/smartbin/josua";
-    const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
-    const connBadge = document.getElementById("conn");
+    const STORAGE_KEY = 'mqtt_iris_simple';
 
-    if (typeof mqtt === "undefined") {
-      connBadge.textContent = "Gagal memuat library MQTT (cek internet)";
-      connBadge.style.color = "#f87171";
-    } else {
-      const client = mqtt.connect(BROKER_URL, {
-        clientId: "Web-SmartBin-" + Math.random().toString(16).slice(2, 8),
-        connectTimeout: 8000
+    const DEFAULT_CONFIG = {
+      host: 'z881577a.aka.us-east-1.emqxsl.com',
+      port: 8084,
+      user: 'web_viewer',
+      pass: 'iriskel8',
+      tgToken: '9156980192:AAEvDnoZWkVFyUNlZuv_fI1G4WPvmZiEvW0',
+      tgChatId: '7312754058'
+    };
+
+    const TOPIC_LEVEL  = 'Telkom/sampah/kelompok8/bin01/level';
+    const TOPIC_STATUS = 'Telkom/sampah/kelompok8/bin01/status';
+
+    const BIN_DATA = [
+      {
+        id: 'BIN-01',
+        name: 'BIN-01 (Unit IoT Utama)',
+        area: 'Area Kampus Telkom University',
+        lat: -6.9733,
+        lng: 107.6325,
+        isLive: true,
+        organic: 0,
+        inorganic: 0,
+        lastSort: 'Belum ada',
+        updated: 'Menunggu data ESP32...'
+      },
+      {
+        id: 'BIN-02',
+        name: 'BIN-02 (Area TULT)',
+        area: 'Telkom University Landmark Tower',
+        lat: -6.9696,
+        lng: 107.6281,
+        isLive: false,
+        organic: 25,
+        inorganic: 30,
+        lastSort: 'Anorganik',
+        updated: 'Data statis area'
+      },
+      {
+        id: 'BIN-03',
+        name: 'BIN-03 (Area Kantin TULT)',
+        area: 'Kawasan Kantin TULT Telkom University',
+        lat: -6.9701,
+        lng: 107.6290,
+        isLive: false,
+        organic: 82,
+        inorganic: 45,
+        lastSort: 'Organik',
+        updated: 'Data statis area'
+      },
+      {
+        id: 'BIN-04',
+        name: 'BIN-04 (Area Gedung Bangkit)',
+        area: 'Gedung Bangkit Telkom University',
+        lat: -6.9728,
+        lng: 107.6312,
+        isLive: false,
+        organic: 74,
+        inorganic: 50,
+        lastSort: 'Organik',
+        updated: 'Data statis area'
+      },
+      {
+        id: 'BIN-05',
+        name: 'BIN-05 (Area Kantin Boga Rasa)',
+        area: 'Kawasan Kantin Kampus Telkom University',
+        lat: -6.9742,
+        lng: 107.6328,
+        isLive: false,
+        organic: 40,
+        inorganic: 85,
+        lastSort: 'Anorganik',
+        updated: 'Data statis area'
+      },
+      {
+        id: 'BIN-06',
+        name: 'BIN-06 (Area GKU / Fakultas)',
+        area: 'Gedung Kuliah Umum Telkom University',
+        lat: -6.9715,
+        lng: 107.6305,
+        isLive: false,
+        organic: 15,
+        inorganic: 20,
+        lastSort: 'Anorganik',
+        updated: 'Data statis area'
+      }
+    ];
+
+    let selectedBinId = 'BIN-01';
+    let client = null;
+    let activeConfig = { ...DEFAULT_CONFIG };
+    let sentFullAlert = { Organik: false, Anorganik: false };
+    let wasFull = { Organik: false, Anorganik: false };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      activeConfig = { ...DEFAULT_CONFIG, ...saved };
+
+      document.getElementById('cfgHost').value = activeConfig.host;
+      document.getElementById('cfgPort').value = activeConfig.port;
+      document.getElementById('cfgUser').value = activeConfig.user;
+      document.getElementById('cfgPass').value = activeConfig.pass;
+
+      renderBinList();
+      renderBinDetail(selectedBinId);
+      connectMQTT(activeConfig);
+    });
+
+    function getStatusInfo(terisi) {
+      if (terisi >= 80) return { text: 'PENUH', cls: 'pill-full', color: '#ef4444' };
+      if (terisi >= 70) return { text: 'WARNING', cls: 'pill-warning', color: '#eab308' };
+      if (terisi < 20)  return { text: 'KOSONG', cls: 'pill-normal', color: '#10b981' };
+      return { text: 'NORMAL', cls: 'pill-normal', color: '#10b981' };
+    }
+
+    function renderBinList() {
+      const listEl = document.getElementById('binList');
+      listEl.innerHTML = '';
+
+      BIN_DATA.forEach((bin) => {
+        const maxIsi = Math.max(bin.organic, bin.inorganic);
+        const status = getStatusInfo(maxIsi);
+
+        const item = document.createElement('div');
+        item.className = 'bin-item' + (bin.id === selectedBinId ? ' active' : '');
+        item.onclick = () => {
+          selectedBinId = bin.id;
+          renderBinList();
+          renderBinDetail(bin.id);
+        };
+
+        item.innerHTML = `
+          <div>
+            <div class="bin-item-name">
+              ${bin.name}
+              ${bin.isLive ? '<span class="live-tag">LIVE</span>' : ''}
+            </div>
+            <div class="bin-item-area">${bin.area}</div>
+          </div>
+          <span class="pill ${status.cls}">${status.text}</span>
+        `;
+
+        listEl.appendChild(item);
       });
+    }
 
-      client.on("connect", () => {
-        connBadge.textContent = "● Terhubung (Live MQTT)";
-        connBadge.style.color = "#34d399";
-        client.subscribe(TOPIC);
-      });
+    function updateCompartmentCard(prefix, terisiVal) {
+      const terisi = Math.min(100, Math.max(0, Number(terisiVal) || 0));
+      const sisa = 100 - terisi;
+      const status = getStatusInfo(terisi);
 
-      client.on("error", (err) => {
-        connBadge.textContent = "Koneksi MQTT Ditolak/Timeout";
-        connBadge.style.color = "#f87171";
-        console.error("MQTT Error:", err);
-      });
+      const pillEl = document.getElementById('pill' + prefix);
+      const sisaEl = document.getElementById('sisa' + prefix);
+      const isiEl  = document.getElementById('isi' + prefix);
+      const barEl  = document.getElementById('bar' + prefix);
 
-      client.on("offline", () => {
-        connBadge.textContent = "Terputus, mencoba hubungkan ulang...";
-        connBadge.style.color = "#fbbf24";
-      });
+      pillEl.textContent = status.text;
+      pillEl.className = 'pill ' + status.cls;
+      sisaEl.textContent = sisa + '%';
+      isiEl.textContent = terisi + '%';
+      barEl.style.width = terisi + '%';
+      barEl.style.backgroundColor = status.color;
+    }
 
-      function updateCard(statusId, barId, persenId, statusText, persenVal) {
-        const elStatus = document.getElementById(statusId);
-        const elBar = document.getElementById(barId);
-        elStatus.textContent = statusText;
-        document.getElementById(persenId).textContent = persenVal + "%";
-        elBar.style.width = persenVal + "%";
+    function renderBinDetail(binId) {
+      const bin = BIN_DATA.find((b) => b.id === binId);
+      if (!bin) return;
 
-        if (statusText === "PENUH") {
-          elStatus.classList.add("full");
-          elBar.style.background = "#ef4444";
-        } else {
-          elStatus.classList.remove("full");
-          elBar.style.background = "#10b981";
+      document.getElementById('detName').textContent = bin.name;
+      document.getElementById('detArea').textContent = 'Lokasi: ' + bin.area;
+      document.getElementById('detCoord').textContent = `Koordinat: ${bin.lat}, ${bin.lng}`;
+      document.getElementById('detMapsLink').href =
+        `https://www.google.com/maps/dir/?api=1&destination=${bin.lat},${bin.lng}`;
+
+      updateCompartmentCard('Org', bin.organic);
+      updateCompartmentCard('Anorg', bin.inorganic);
+
+      document.getElementById('detLastSort').textContent = bin.lastSort;
+      document.getElementById('detUpdated').textContent = bin.updated;
+
+      const banner = document.getElementById('alertBanner');
+      const buzzerEl = document.getElementById('detBuzzer');
+      const penuhList = [];
+      if (bin.organic >= 80) penuhList.push('Organik');
+      if (bin.inorganic >= 80) penuhList.push('Anorganik');
+
+      if (penuhList.length > 0) {
+        banner.style.display = 'block';
+        banner.textContent = `PERINGATAN: Kompartemen ${penuhList.join(' & ')} pada ${bin.id} sudah PENUH (sisa kapasitas <= 20%)!`;
+        buzzerEl.textContent = 'ON (Penuh)';
+        buzzerEl.style.color = '#f87171';
+      } else {
+        banner.style.display = 'none';
+        buzzerEl.textContent = 'OFF (Standby)';
+        buzzerEl.style.color = '#34d399';
+      }
+    }
+
+    function toggleConfig() {
+      document.getElementById('configPanel').classList.toggle('open');
+    }
+
+    function simpanDanHubungkan() {
+      activeConfig = {
+        ...activeConfig,
+        host: document.getElementById('cfgHost').value.trim(),
+        port: Number(document.getElementById('cfgPort').value) || 8084,
+        user: document.getElementById('cfgUser').value.trim(),
+        pass: document.getElementById('cfgPass').value
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(activeConfig));
+      document.getElementById('configPanel').classList.remove('open');
+      connectMQTT(activeConfig);
+    }
+
+    function kirimNotifTelegram(pesan) {
+      if (!activeConfig.tgToken || !activeConfig.tgChatId) return;
+      fetch(`https://api.telegram.org/bot${activeConfig.tgToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: activeConfig.tgChatId, text: pesan })
+      }).catch((err) => console.error('Telegram error:', err));
+    }
+
+    function cekNotifTelegramBin01(jenis, nilai) {
+      if (nilai >= 80) {
+        wasFull[jenis] = true;
+        if (!sentFullAlert[jenis]) {
+          sentFullAlert[jenis] = true;
+          kirimNotifTelegram(
+            `[SMART WASTE BIN - BIN-01]\nLokasi: Area Kampus Telkom University\nStatus: PENUH\nKompartemen: ${jenis}\nTerisi: ${nilai}% (Sisa: ${100 - nilai}%)`
+          );
+        }
+      } else {
+        sentFullAlert[jenis] = false;
+        if (wasFull[jenis] && nilai < 20) {
+          wasFull[jenis] = false;
+          kirimNotifTelegram(
+            `[SMART WASTE BIN - BIN-01]\nLokasi: Area Kampus Telkom University\nStatus: DIKOSONGKAN\nKompartemen: ${jenis}\nSisa kapasitas kembali ${100 - nilai}%.`
+          );
         }
       }
+    }
 
-      client.on("message", (topic, msg) => {
-        const data = JSON.parse(msg.toString());
-        updateCard("orgStatus", "orgBar", "orgPersen", data.organik_status, data.organik_persen);
-        updateCard("anorgStatus", "anorgBar", "anorgPersen", data.anorganik_status, data.anorganik_persen);
+    function connectMQTT(cfg) {
+      if (client) client.end(true);
 
-        if (data.terakhir && data.terakhir !== "-") {
-          document.getElementById("lastItem").textContent = data.terakhir;
+      const badge = document.getElementById('connBadge');
+      badge.textContent = 'Menghubungkan...';
+      badge.classList.remove('online');
+
+      client = mqtt.connect(`wss://${cfg.host}:${cfg.port}/mqtt`, {
+        clientId: 'web_bin01_' + Math.random().toString(16).slice(2, 8),
+        username: cfg.user,
+        password: cfg.pass,
+        clean: true,
+        connectTimeout: 15000
+      });
+
+      client.on('connect', () => {
+        badge.textContent = '● Terhubung (EMQX Live)';
+        badge.classList.add('online');
+        client.subscribe([TOPIC_LEVEL, TOPIC_STATUS]);
+      });
+
+      client.on('error', () => {
+        badge.textContent = 'Gagal Terhubung';
+        badge.classList.remove('online');
+      });
+
+      client.on('offline', () => {
+        badge.textContent = 'Terputus';
+        badge.classList.remove('online');
+      });
+
+      client.on('message', (topic, message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          const bin01 = BIN_DATA[0];
+          bin01.updated = new Date().toLocaleTimeString('id-ID');
+
+          if (topic === TOPIC_LEVEL) {
+            const orgVal   = data.organic ?? data.organik ?? data.organik_persen;
+            const anorgVal = data.inorganic ?? data.anorganik ?? data.anorganik_persen;
+
+            if (orgVal !== undefined)   bin01.organic   = Math.min(100, Math.max(0, Number(orgVal) || 0));
+            if (anorgVal !== undefined) bin01.inorganic = Math.min(100, Math.max(0, Number(anorgVal) || 0));
+
+            const itemPilah = data.pilah || data.sorted || data.terakhir;
+            if (itemPilah && itemPilah !== '-') {
+              bin01.lastSort = itemPilah;
+            }
+          }
+
+          if (topic === TOPIC_STATUS) {
+            const rawComp = (data.compartment || '').toLowerCase();
+            const isAnorg = rawComp.includes('inorganic') || rawComp.includes('anorganik');
+            if (data.status === 'FULL') {
+              if (isAnorg) bin01.inorganic = Math.max(bin01.inorganic, 85);
+              else bin01.organic = Math.max(bin01.organic, 85);
+            } else if (data.status === 'EMPTIED') {
+              if (isAnorg) bin01.inorganic = 10;
+              else bin01.organic = 10;
+            }
+          }
+
+          cekNotifTelegramBin01('Organik', bin01.organic);
+          cekNotifTelegramBin01('Anorganik', bin01.inorganic);
+
+          renderBinList();
+          if (selectedBinId === 'BIN-01') {
+            renderBinDetail('BIN-01');
+          }
+        } catch (e) {
+          console.error('Payload MQTT tidak valid:', e);
         }
       });
     }
