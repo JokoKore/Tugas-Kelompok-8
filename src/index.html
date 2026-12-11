@@ -100,7 +100,6 @@
       background: #1d4ed8;
     }
 
-    /* Panel Pengaturan MQTT (Tersembunyi secara default) */
     .config-panel {
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -138,7 +137,6 @@
       font-size: 0.85rem;
     }
 
-    /* Layout Utama: List di Kiri, Detail di Kanan */
     .main-layout {
       display: grid;
       grid-template-columns: 330px 1fr;
@@ -173,7 +171,6 @@
       margin-bottom: 14px;
     }
 
-    /* Daftar Tempat Sampah */
     .bin-list {
       display: flex;
       flex-direction: column;
@@ -239,7 +236,6 @@
     .pill-warning { background: rgba(234, 179, 8, 0.2); color: #facc15; }
     .pill-full    { background: rgba(239, 68, 68, 0.22); color: #f87171; }
 
-    /* Panel Detail Tempat Sampah */
     .detail-header {
       display: flex;
       justify-content: space-between;
@@ -365,6 +361,7 @@
       color: #f8fafc;
     }
   </style>
+
 </head>
 <body>
   <div class="container">
@@ -379,7 +376,6 @@
       </div>
     </header>
 
-    <!-- Panel Pengaturan Kredensial MQTT -->
     <div id="configPanel" class="config-panel">
       <strong style="font-size:0.9rem;">Konfigurasi MQTT Broker (EMQX Cloud)</strong>
       <div class="config-grid">
@@ -404,14 +400,12 @@
     </div>
 
     <div class="main-layout">
-      <!-- Kolom Kiri: Daftar Tempat Sampah -->
       <div class="panel">
         <div class="panel-title">Daftar Tempat Sampah</div>
         <div class="panel-sub">Klik salah satu unit untuk melihat detail</div>
         <div id="binList" class="bin-list"></div>
       </div>
 
-      <!-- Kolom Kanan: Detail Tempat Sampah Terpilih -->
       <div class="panel">
         <div class="detail-header">
           <div>
@@ -427,7 +421,6 @@
         <div id="alertBanner" class="alert-banner"></div>
 
         <div class="capacity-grid">
-          <!-- Kompartemen Organik -->
           <div class="cap-card">
             <div class="cap-top">
               <span class="cap-label">SISI ORGANIK</span>
@@ -438,7 +431,6 @@
             <div class="bar-bg"><div id="barOrg" class="bar-fill"></div></div>
           </div>
 
-          <!-- Kompartemen Anorganik -->
           <div class="cap-card">
             <div class="cap-top">
               <span class="cap-label">SISI ANORGANIK</span>
@@ -730,7 +722,7 @@
       });
 
       client.on('connect', () => {
-        badge.textContent = '● Terhubung (EMQX Live)';
+        badge.textContent = '* Terhubung (EMQX Live)';
         badge.classList.add('online');
         client.subscribe([TOPIC_LEVEL, TOPIC_STATUS]);
       });
